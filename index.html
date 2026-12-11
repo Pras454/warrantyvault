@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WarrantyVault — SLA-backed warranty escrow on Arbitrum</title>
+<style>
+body{font-family:system-ui,sans-serif;margin:0;background:#0b1220;color:#e8eefc}
+main{max-width:880px;margin:auto;padding:32px 20px 64px}
+h1{font-size:40px;margin:0 0 8px}.sub{color:#9fb3d9;font-size:18px;line-height:1.5}
+.card{background:#131e33;border:1px solid #26365a;border-radius:16px;padding:20px;margin:18px 0}
+label{display:block;font-size:13px;color:#9fb3d9;margin:12px 0 4px}
+input,select{width:100%;box-sizing:border-box;padding:11px;border-radius:10px;border:1px solid #33497a;background:#0b1220;color:#fff;font-size:16px}
+button{background:#2f6bff;color:#fff;border:0;border-radius:10px;padding:12px 18px;font-size:16px;cursor:pointer;margin:14px 8px 0 0}
+button.ghost{background:#26365a}.badge{display:inline-block;background:#173a2a;color:#5ee0a0;border-radius:99px;padding:3px 10px;font-size:13px}
+#log{white-space:pre-wrap;background:#08101f;border-radius:12px;padding:16px;min-height:120px;line-height:1.6}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+.stat{background:#0b1220;border:1px solid #26365a;border-radius:12px;padding:14px}.stat b{font-size:24px;display:block}
+small{color:#9fb3d9}
+</style></head><body><main>
+<span class="badge">Arbitrum Sepolia · USDG escrow</span>
+<h1>WarrantyVault</h1>
+<p class="sub">A warranty is only a promise — until the money is locked. Shops lock USDG behind every
+warranty they issue. If a claim is ignored past the shop's own SLA, the customer is paid automatically.</p>
+
+<div class="grid">
+ <div class="stat"><b id="sIssued">0</b>warranties issued</div>
+ <div class="stat"><b id="sLocked">0</b>USDG locked</div>
+ <div class="stat"><b id="sPaid">0</b>USDG paid to customers</div>
+ <div class="stat"><b id="sTimeout">0</b>SLA timeouts</div>
+</div>
+
+<div class="card"><h2>1 · Shop issues a warranty</h2>
+<label>Device serial</label><input id="serial" value="SN-DEMO-001">
+<label>Claim amount locked (USDG)</label><input id="amount" type="number" value="50">
+<label>Shop response SLA</label><select id="sla"><option value="3">3 days</option><option value="1">1 day</option><option value="7">7 days</option></select>
+<button onclick="issue()">Lock USDG &amp; issue warranty</button></div>
+
+<div class="card"><h2>2 · Anyone verifies — no account needed</h2>
+<label>Serial to verify</label><input id="verifySerial" value="SN-DEMO-001">
+<button class="ghost" onclick="verify()">Verify coverage</button></div>
+
+<div class="card"><h2>3 · Customer claims, shop must answer in time</h2>
+<button onclick="claim()">File claim (evidence hash)</button>
+<button class="ghost" onclick="approve()">Shop approves</button>
+<button class="ghost" onclick="advance()">⏩ Simulate SLA passing</button>
+<button onclick="timeout()">Trigger auto-payout</button></div>
+
+<div class="card"><h2>Activity</h2><div id="log">Demo mode: this page simulates the exact WarrantyVault contract state machine locally.
+The Solidity contract, tests and deploy script are in the repository; on-chain addresses are added after the Arbitrum Sepolia deploy.
+</div></div>
+<small>Raw serials never go on-chain — only their keccak256 hash. Evidence stays off-chain, anchored by hash.</small>
+</main>
+<script>
+let w=null, issued=0, locked=0, paid=0, timeouts=0, day=0;
+const log=m=>{document.getElementById('log').textContent+=m+"\n"};
+const stats=()=>{sIssued.textContent=issued;sLocked.textContent=locked;sPaid.textContent=paid;sTimeout.textContent=timeouts};
+function issue(){const a=+amount.value;w={serial:serial.value,amount:a,sla:+sla.value,status:'Active',claimDay:null};
+ issued++;locked+=a;stats();log(`✓ Warranty issued for ${w.serial}: ${a} USDG locked, SLA ${w.sla} days, expires in 180 days.`)}
+function verify(){const s=verifySerial.value;
+ log(w&&w.serial===s?`✓ ${s} is COVERED — ${w.amount} USDG locked, status ${w.status}.`:`✗ ${s}: no active warranty found.`)}
+function claim(){if(!w||w.status!=='Active')return log('No active warranty to claim.');
+ w.status='Claimed';w.claimDay=day;log(`⚠ Claim filed with evidence hash. Shop must respond within ${w.sla} days (by day ${day+w.sla}).`)}
+function approve(){if(!w||w.status!=='Claimed')return log('No open claim.');
+ if(day>w.claimDay+w.sla)return log('✗ Too late — SLA already passed.');
+ w.status='Paid';locked-=w.amount;paid+=w.amount;stats();log(`✓ Shop approved in time. Customer paid ${w.amount} USDG.`)}
+function advance(){day+= (w?w.sla+1:4);log(`⏩ Time advanced to day ${day}.`)}
+function timeout(){if(!w||w.status!=='Claimed')return log('No open claim.');
+ if(day<=w.claimDay+w.sla)return log('✗ SLA has not passed yet.');
+ w.status='Paid';locked-=w.amount;paid+=w.amount;timeouts++;stats();
+ log(`✓ SLA timeout: shop stayed silent, so ${w.amount} USDG was paid to the customer automatically. Shop reputation: 1 timeout.`)}
+</script></body></html>
