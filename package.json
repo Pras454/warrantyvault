@@ -1,0 +1,23 @@
+{
+  "name": "warrantyvault",
+  "version": "1.0.0",
+  "description": "Warranty passports with SLA-backed USDG claim escrow on Arbitrum",
+  "main": "index.js",
+  "directories": {
+    "doc": "docs",
+    "test": "test"
+  },
+  "scripts": {
+    "compile": "node scripts/compile.js",
+    "test": "node test/warrantyvault.test.js",
+    "deploy:sepolia": "node scripts/deploy.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "MIT",
+  "devDependencies": {
+    "ethers": "^6.17.0",
+    "ganache": "^7.9.2",
+    "solc": "^0.8.28"
+  }
+}
